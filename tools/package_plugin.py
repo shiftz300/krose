@@ -38,7 +38,7 @@ def main():
     if not ui_log.exists() or 'PASS native UI:' not in ui_log.read_text():
         raise RuntimeError('Run the native Cocoa editor test before packaging')
     bundles = []
-    for name in ('Krose.vst3', 'Krose.app'):
+    for name in ('Krose.vst3', 'Krose.app', 'Krose.component'):
         source = build / 'out' / name
         subprocess.run(['codesign', '--force', '--sign', '-', str(source)], check=True)
         subprocess.run(['codesign', '--verify', '--deep', '--strict', str(source)], check=True)
@@ -88,7 +88,7 @@ def main():
     for name in ('ARCHITECTURE.md', 'PERFORMANCE.md', 'ARPEGGIATOR.md',
                  'NATIVE_UI.md', 'SAMPLES.md', 'PROJECT_LAYOUT.md', 'RELEASE.md'):
         shutil.copy(ROOT / 'docs' / name, output / name)
-    print('Packaged, signed and verified: dist/portable/{Krose.vst3,Krose.app}')
+    print('Packaged, signed and verified: dist/portable/{Krose.vst3,Krose.component,Krose.app}')
 
 
 if __name__ == '__main__':

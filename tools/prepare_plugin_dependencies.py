@@ -124,6 +124,120 @@ def patch(path, text):
         text, count = re.subn(r"((?:ULONG|HRESULT) STDMETHODCALLTYPE (?:AddRef|Release|QueryInterface|GetData|QueryGetData|GetDataHere|SetData|DAdvise|DUnadvise|EnumDAdvise)\([^\n]*?\))([ \t]*)(\n?[ \t]*\{)", r"\1 override\2\3", text)
         if count != 13:
             raise ValueError("Pinned Windows COM methods changed")
+    elif path == "IPlug/AUv2/IPlugAU.h":
+        # The AU setter ABI passes the byte count by value.
+        text = replace(text, "UInt32* pDataSize, const void* pData);", "UInt32 dataSize, const void* pData);")
+        text = replace(text, "const void* pInData, UInt32* pInDataSize);", "const void* pInData, UInt32 inDataSize);", 2)
+        text = replace(text, "#include <AvailabilityMacros.h>", "#include <AvailabilityMacros.h>\n#include <mutex>")
+        text = replace(text, "  WDL_String mTrackName;", """  WDL_String mTrackName;
+  // ClassInfo and PresentPreset share host-supplied metadata off the render path.
+  AUPreset CopyPresentPreset();
+  void SetUserPresetName(CFStringRef name, SInt32 number = -1);
+  std::mutex mPresetNameMutex;
+  CFStringRef mUserPresetName = nullptr;
+  SInt32 mUserPresetNumber = -1;""")
+    elif path == "IPlug/AUv2/IPlugAU.cpp":
+        # Track names are optional and must not put a host-sized VLA on the stack.
+        text = replace(text, """      CFIndex bufferSize = CFStringGetLength(inStr) + 1; // The +1 is for having space for the string to be NUL terminated
+      char buffer[bufferSize];
+      if (CFStringGetCString(inStr, buffer, bufferSize, kCFStringEncodingUTF8))""",
+                       """      char buffer[1024];
+      if (inStr && CFStringGetCString(inStr, buffer, sizeof(buffer), kCFStringEncodingUTF8))""")
+        # iPlug state deserialization returns the ending byte offset or -1.
+        text = replace(text, "if (!UnserializeState(chunk, 0))",
+                       "if (UnserializeState(chunk, 0) < 0)")
+        text = replace(text, """      UInt32* pDataSize = GET_COMP_PARAM(UInt32*, 0, 5);\n      \n      return _this->DoSetProperty(_this, propID, scope, element, pData, pDataSize);""",
+                       """      UInt32 dataSize = GET_COMP_PARAM(UInt32, 0, 5);
+
+      return _this->DoSetProperty(_this, propID, scope, element, pData, dataSize);""")
+        text = replace(text, "UInt32* pDataSize, const void* pData)\n{",
+                       "UInt32 dataSize, const void* pData)\n{")
+        text = replace(text, "const void* inData, UInt32* inDataSize)",
+                       "const void* inData, UInt32 inDataSize)", 2)
+        text = replace(text, "      return SetState(*((CFPropertyListRef*) pData));",
+                       """      if (!pData || dataSize != sizeof(CFPropertyListRef))
+        return kAudioUnitErr_InvalidPropertyValue;
+      return SetState(*static_cast<const CFPropertyListRef*>(pData));""")
+        text = replace(text, "pAUC->destInputNumber, &size, &srcASBD)",
+                       "pAUC->destInputNumber, size, &srcASBD)")
+        # A negative PresentPreset number labels the current state (Apple TN2157).
+        text = replace(text, """        pAUPreset->presetNumber = GetCurrentPresetIdx();
+        const char* name = GetPresetName(pAUPreset->presetNumber);
+        pAUPreset->presetName = CFStringCreateWithCString(0, name, kCFStringEncodingUTF8);""",
+                       "        *pAUPreset = CopyPresentPreset();")
+        text = replace(text, """  InformListeners(propID, scope);
+
+  switch (propID)""", """  if (propID != kAudioUnitProperty_CurrentPreset && propID != kAudioUnitProperty_PresentPreset)
+    InformListeners(propID, scope);
+
+  switch (propID)""")
+        text = replace(text, """      int presetIdx = ((AUPreset*) pData)->presetNumber;
+      RestorePreset(presetIdx);
+      return noErr;""", """      ASSERT_SCOPE(kAudioUnitScope_Global);
+      if (!pData || dataSize != sizeof(AUPreset))
+        return kAudioUnitErr_InvalidPropertyValue;
+      const auto& preset = *static_cast<const AUPreset*>(pData);
+      if (preset.presetNumber < 0)
+      {
+        if (!preset.presetName || CFGetTypeID(preset.presetName) != CFStringGetTypeID())
+          return kAudioUnitErr_InvalidPropertyValue;
+        SetUserPresetName(preset.presetName, preset.presetNumber);
+      }
+      else
+      {
+        if (!RestorePreset(preset.presetNumber))
+          return kAudioUnitErr_InvalidPropertyValue;
+        SetUserPresetName(nullptr);
+      }
+      InformListeners(propID, scope);
+      return noErr;""")
+        text = replace(text, "OSStatus IPlugAU::GetState(CFPropertyListRef* ppPropList)", """AUPreset IPlugAU::CopyPresentPreset()
+{
+  std::lock_guard<std::mutex> lock(mPresetNameMutex);
+  if (mUserPresetName)
+    return {mUserPresetNumber, static_cast<CFStringRef>(CFRetain(mUserPresetName))};
+  const int index = GetCurrentPresetIdx();
+  return {index, MakeCFString(GetPresetName(index))};
+}
+
+void IPlugAU::SetUserPresetName(CFStringRef name, SInt32 number)
+{
+  auto copy = name ? CFStringCreateCopy(kCFAllocatorDefault, name) : nullptr;
+  std::lock_guard<std::mutex> lock(mPresetNameMutex);
+  if (mUserPresetName)
+    CFRelease(mUserPresetName);
+  mUserPresetName = copy;
+  mUserPresetNumber = number;
+}
+
+OSStatus IPlugAU::GetState(CFPropertyListRef* ppPropList)""")
+        text = replace(text, "  PutStrInDict(pDict, kAUPresetNameKey, GetPresetName(GetCurrentPresetIdx()));",
+                       """  const AUPreset preset = CopyPresentPreset();
+  CFDictionarySetValue(pDict, CFSTR(kAUPresetNameKey), preset.presetName);
+  CFRelease(preset.presetName);""")
+        text = replace(text, """  CFDictionaryRef pDict = (CFDictionaryRef) pPropList;
+  int version, type, subtype, mfr;
+  char presetName[64];""", """  if (!pPropList || CFGetTypeID(pPropList) != CFDictionaryGetTypeID())
+    return kAudioUnitErr_InvalidPropertyValue;
+  auto pDict = static_cast<CFDictionaryRef>(pPropList);
+  auto name = static_cast<CFStringRef>(CFDictionaryGetValue(pDict, CFSTR(kAUPresetNameKey)));
+  int version, type, subtype, mfr;""")
+        text = replace(text, "!GetStrFromDict(pDict, kAUPresetNameKey, presetName) ||",
+                       "!name || CFGetTypeID(name) != CFStringGetTypeID() ||")
+        text = replace(text, "  RestorePreset(presetName);\n\n", "")
+        text = replace(text, """  OnRestoreState();
+  return noErr;
+}
+
+// pData == 0 means return property info only.""", """  SetUserPresetName(name);
+  OnRestoreState();
+  InformHostOfPresetChange();
+  return noErr;
+}
+
+// pData == 0 means return property info only.""")
+        text = replace(text, "IPlugAU::~IPlugAU()\n{",
+                       "IPlugAU::~IPlugAU()\n{\n  if (mUserPresetName)\n    CFRelease(mUserPresetName);")
     elif path == "IGraphics/Platforms/IGraphicsWin.cpp":
         text = replace(text, "switch (mParamEditMsg)\n    {", "switch (mParamEditMsg)\n    {\n      default: break; // None/editing/update do not commit or cancel.")
         text = replace(text, "switch (fontLocation)\n  {", "switch (fontLocation)\n  {\n    default: return nullptr; // No loadable file/resource at this location.")
@@ -139,7 +253,7 @@ PATCHED = {
     "Dependencies/IPlug/VST3_SDK/base/source/fstring.cpp", "WDL/swell/swell-wnd.mm",
     "WDL/swell/swell-dlg.mm",
     "Dependencies/IPlug/VST3_SDK/pluginterfaces/base/fvariant.h",
-    "IPlug/APP/IPlugAPP_main.cpp", "IPlug/IPlugUtilities.h", "IPlug/IPlugStructs.h",
+    "IPlug/AUv2/IPlugAU.cpp", "IPlug/AUv2/IPlugAU.h", "IPlug/APP/IPlugAPP_main.cpp", "IPlug/IPlugUtilities.h", "IPlug/IPlugStructs.h",
     "IPlug/IPlugLogger.h", "IGraphics/IGraphicsStructs.h",
     "IGraphics/Platforms/IGraphicsWin_dnd.h", "IGraphics/Platforms/IGraphicsWin.cpp",
     "Dependencies/IGraphics/yoga/yoga/YGValue.h",

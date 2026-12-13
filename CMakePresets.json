@@ -4,7 +4,7 @@
   "configurePresets": [
     {
       "name": "plugin",
-      "displayName": "macOS VST3 and standalone",
+      "displayName": "VST3, standalone and macOS AU",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/plugin",
       "cacheVariables": {

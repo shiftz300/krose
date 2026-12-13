@@ -56,13 +56,18 @@ KrosePlugin::KrosePlugin(const InstanceInfo &info)
     }
     mEngine = std::make_unique<segrand::InstrumentEngine>(std::move(concert), programs);
     mProgramLibrary = std::move(programs);
-    for (unsigned i = 0; i < segrand::kPcgProgramCount; ++i)
-      if (const auto *pcg = PcgProgram(segrand::kInstrumentProgramCount + int(i)))
-        GetParam(kPcgProgram)->SetDisplayText(int(i) + 1, pcg->name.data());
     if (!ProgramAvailable(0))
       GetParam(kParamProgram)->SetDefault(1); // A000 Kross Grand Piano 1.
   } catch (const std::exception &error) {
     mError = error.what();
+  }
+  for (unsigned i = 0; i < segrand::kPcgProgramCount; ++i) {
+    if (const auto *pcg = PcgProgram(segrand::kInstrumentProgramCount + int(i)))
+      GetParam(kPcgProgram)->SetDisplayText(int(i) + 1, pcg->name.data());
+#if defined(AU_API)
+    else // AU requires a display string for every indexed value.
+      GetParam(kPcgProgram)->SetDisplayText(int(i) + 1, "Unavailable");
+#endif
   }
   InitializeMidiMappings();
   RestoreMidiProfile();

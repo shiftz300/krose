@@ -3,7 +3,13 @@
 
 void KrosePlugin::InitializeParameters() {
   GetParam(kFilterEGIntensity)->InitInt("Filter EG Intensity", 0, -99, 99);
-  GetParam(kPcgProgram)->InitEnum("PCG Program", 0, kMissingPcgSelection + 1);
+#if defined(AU_API)
+  // Both selectors can reset Tone Adjust, ARP and FX to the program defaults.
+  constexpr int programFlags = IParam::kFlagMeta;
+#else
+  constexpr int programFlags = IParam::kFlagsNone;
+#endif
+  GetParam(kPcgProgram)->InitEnum("PCG Program", 0, kMissingPcgSelection + 1, "", programFlags);
   GetParam(kPcgProgram)->SetDisplayText(0, "Off");
   GetParam(kPcgProgram)->SetDisplayText(kMissingPcgSelection, "Missing PCG");
   GetParam(kParamTone)
@@ -12,7 +18,7 @@ void KrosePlugin::InitializeParameters() {
   GetParam(kParamSpace)->InitDouble("Space", 100, 0, 200, 1, "%");
   GetParam(kParamRelease)->InitDouble("Release", 288, 30, 2000, 1, "ms");
   GetParam(kParamVelocity)->InitDouble("Velocity", 1., 0.5, 3, 0.01, "");
-  GetParam(kParamProgram)->InitEnum("Program", 0, segrand::kInstrumentProgramCount);
+  GetParam(kParamProgram)->InitEnum("Program", 0, segrand::kInstrumentProgramCount, "", programFlags);
   for (int i = 0; i < segrand::kInstrumentProgramCount; ++i)
     GetParam(kParamProgram)->SetDisplayText(i, segrand::kInstrumentProgramNames[i]);
   GetParam(kParamPan)->InitInt("Pan", 0, -64, 63);

@@ -2,7 +2,7 @@
 
 [中文](README.zh-CN.md)
 
-An iPlug2 sample instrument reconstructing KROSS 2 sounds, with macOS Universal and Windows x64 VST3 and standalone builds. The catalog contains 1,161 factory, GM and expansion Programs plus the compatible Concert entry. The scalable native editor and preset browser share the product catalog and original category order.
+An iPlug2 sample instrument reconstructing KROSS 2 sounds, with VST3 and standalone builds for macOS Universal and Windows x64, plus AUv2 on macOS. The catalog contains 1,161 factory, GM and expansion Programs plus the compatible Concert entry. The scalable native editor and preset browser share the product catalog and original category order.
 
 ![Krose MAIN view with A000 Kross Grand Piano 1, EG INT and FX collapsed](docs/screenshots/krose-main.webp)
 

@@ -110,17 +110,18 @@ def build(destination, root=ROOT):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('destination', type=Path, nargs='?')
-    parser.add_argument('--verify-output', type=Path, help='Check both built application and VST3 kits')
+    parser.add_argument('--verify-output', type=Path, help='Check controller kits in the built application and plugins')
     args = parser.parse_args()
     if args.verify_output:
         output = args.verify_output
         if (output / 'Release/Krose.app').exists(): output /= 'Release'
         if (output / 'Krose.app').exists():
-            paths = [output / 'Krose.app/Contents/Resources/Controllers', output / 'Krose.vst3/Contents/Resources/Controllers']
+            paths = [output / name / 'Contents/Resources/Controllers'
+                     for name in ('Krose.app', 'Krose.vst3', 'Krose.component')]
         else:
             paths = [output / 'Resources/Controllers', output / 'Krose.vst3/Contents/Resources/Controllers']
         for path in paths: verify(path)
-        print('PASS app and VST3 built-in controller kits')
+        print('PASS built-in controller kits')
     elif args.destination:
         build(args.destination)
     else:

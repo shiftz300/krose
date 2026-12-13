@@ -1,7 +1,7 @@
 #define PLUG_NAME "Krose"
 #define PLUG_MFR "maincore"
-#define PLUG_VERSION_HEX 0x00000503
-#define PLUG_VERSION_STR "0.5.3"
+#define PLUG_VERSION_HEX 0x00000504
+#define PLUG_VERSION_STR "0.5.4"
 #define PLUG_UNIQUE_ID 'SeG1'
 #define PLUG_MFR_ID 'LocI'
 #define PLUG_URL_STR ""
@@ -26,6 +26,11 @@
 #define PLUG_FPS 60
 #define PLUG_SHARED_RESOURCES 0
 #define PLUG_HOST_RESIZE 0
+#define AUV2_ENTRY Krose_Entry
+#define AUV2_ENTRY_STR "Krose_Entry"
+#define AUV2_FACTORY Krose_Factory
+#define AUV2_VIEW_CLASS Krose_View
+#define AUV2_VIEW_CLASS_STR "Krose_View"
 #define VST3_SUBCATEGORY "Instrument|Sampler"
 #define APP_NUM_CHANNELS 2
 #define APP_N_VECTOR_WAIT 0

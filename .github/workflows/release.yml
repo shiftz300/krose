@@ -122,7 +122,8 @@ jobs:
         run: |
           lipo build/release/out/Krose.app/Contents/MacOS/Krose -verify_arch "${{ matrix.arch }}"
           lipo build/release/out/Krose.vst3/Contents/MacOS/Krose -verify_arch "${{ matrix.arch }}"
-          tar -cf "build/native-${{ matrix.arch }}.tar" -C build/release/out Krose.app Krose.vst3 EXPCM001.pcm
+          lipo build/release/out/Krose.component/Contents/MacOS/Krose -verify_arch "${{ matrix.arch }}"
+          tar -cf "build/native-${{ matrix.arch }}.tar" -C build/release/out Krose.app Krose.vst3 Krose.component EXPCM001.pcm
       - uses: actions/upload-artifact@v7
         if: runner.os == 'macOS'
         with:

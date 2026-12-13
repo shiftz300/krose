@@ -6,8 +6,10 @@ version="$2"
 out="$build_dir/out"
 if [[ ! -d "$out/Krose.app" && -d "$out/Release/Krose.app" ]]; then out="$out/Release"; fi
 app_archs=$(lipo -archs "$out/Krose.app/Contents/MacOS/Krose")
-plugin_archs=$(lipo -archs "$out/Krose.vst3/Contents/MacOS/Krose")
-[[ "$app_archs" == "$plugin_archs" ]]
+bundles=(Applications/Krose.app Library/Audio/Plug-Ins/VST3/Krose.vst3 Library/Audio/Plug-Ins/Components/Krose.component)
+for bundle in "${bundles[@]}"; do
+  [[ "$(lipo -archs "$out/${bundle##*/}/Contents/MacOS/Krose")" == "$app_archs" ]]
+done
 case "$app_archs" in
   *arm64*x86_64*|*x86_64*arm64*) platform=macos-universal ;;
   arm64) platform=macos-arm64 ;;
@@ -17,21 +19,25 @@ esac
 stage="$build_dir/installer-root"
 # A fresh staging tree cannot retain resources removed from a previous build.
 rm -rf -- "$stage"
-mkdir -p "$stage/Applications" "$stage/Library/Audio/Plug-Ins/VST3" dist
-/usr/bin/ditto "$out/Krose.app" "$stage/Applications/Krose.app"
-/usr/bin/ditto "$out/Krose.vst3" "$stage/Library/Audio/Plug-Ins/VST3/Krose.vst3"
+mkdir -p dist
+for bundle in "${bundles[@]}"; do
+  mkdir -p "$stage/${bundle%/*}"
+  /usr/bin/ditto "$out/${bundle##*/}" "$stage/$bundle"
+done
 samples="$stage/Library/Application Support/Krose/Samples/$version"
 mkdir -p "$samples"
 for bank in Factory.samples SEGrand.samples; do
   /usr/bin/ditto "$stage/Applications/Krose.app/Contents/Resources/$bank" "$samples/$bank"
-  rm "$stage/Applications/Krose.app/Contents/Resources/$bank" "$stage/Library/Audio/Plug-Ins/VST3/Krose.vst3/Contents/Resources/$bank"
+  for bundle in "${bundles[@]}"; do
+    rm "$stage/$bundle/Contents/Resources/$bank"
+  done
 done
 expansions="$stage/Library/Application Support/Krose/Expansions"
 mkdir -p "$expansions"
 /usr/bin/install -m 644 "$out/EXPCM001.pcm" "$expansions/EXPCM001.pcm"
-for bundle in "$stage/Applications/Krose.app" "$stage/Library/Audio/Plug-Ins/VST3/Krose.vst3"; do
-  codesign --force --sign - "$bundle"
-  codesign --verify --deep --strict "$bundle"
+for bundle in "${bundles[@]}"; do
+  codesign --force --sign - "$stage/$bundle"
+  codesign --verify --deep --strict "$stage/$bundle"
 done
 pkgbuild --analyze --root "$stage" "$build_dir/installer-components.plist"
 python3 - "$build_dir/installer-components.plist" <<'PYCODE'

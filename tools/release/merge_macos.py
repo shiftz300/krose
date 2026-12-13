@@ -29,7 +29,7 @@ def validate_pair(arm, intel):
     if resources(arm) != resources(intel):
         raise ValueError('Native bundle resources differ: ' + arm.name)
     infos = [plistlib.loads((bundle/'Contents/Info.plist').read_bytes()) for bundle in (arm, intel)]
-    for key in ('CFBundleIdentifier', 'CFBundleExecutable', 'CFBundleVersion', 'CFBundleShortVersionString'):
+    for key in ('CFBundleIdentifier', 'CFBundleExecutable', 'CFBundleVersion', 'CFBundleShortVersionString', 'AudioComponents'):
         if infos[0].get(key) != infos[1].get(key):
             raise ValueError('Native bundle metadata differs: ' + key)
     for bundle, arch in [(arm, 'arm64'), (intel, 'x86_64')]:
@@ -43,7 +43,7 @@ def main():
     parser.add_argument('--x86-64', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
-    pairs = [(args.arm64/name, args.x86_64/name) for name in ('Krose.app', 'Krose.vst3')]
+    pairs = [(args.arm64/name, args.x86_64/name) for name in ('Krose.app', 'Krose.vst3', 'Krose.component')]
     for arm, intel in pairs:
         validate_pair(arm, intel)
     oasys = 'EXPCM001.pcm'

@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-基于 iPlug2 的 KROSS 2 采样乐器，提供 macOS Universal 和 Windows x64 的 VST3 与独立程序。当前接入 1,161 个出厂／GM／扩展 Program，另保留 Concert 兼容入口；原厂分类顺序与可缩放的原生界面共用同一套目录和源码。
+基于 iPlug2 的 KROSS 2 采样乐器，提供 macOS Universal 和 Windows x64 的 VST3 与独立程序，macOS 另提供 AUv2。当前接入 1,161 个出厂／GM／扩展 Program，另保留 Concert 兼容入口；原厂分类顺序与可缩放的原生界面共用同一套目录和源码。
 
 ![Krose MAIN 页，选中 A000 Kross Grand Piano 1，显示 EG INT 并收起 FX](docs/screenshots/krose-main.webp)
 

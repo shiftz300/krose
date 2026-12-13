@@ -102,6 +102,12 @@ set(KROSE_LICENSE_RESOURCES
   "${CMAKE_SOURCE_DIR}/docs/LICENSING.md"
   "${CMAKE_SOURCE_DIR}/licenses/THIRD_PARTY.txt"
   "${CMAKE_SOURCE_DIR}/licenses/Roboto-Apache-2.0.txt")
+set(_formats VST3 APP)
+set(_plugin_targets Krose-vst3 Krose-app)
+if(APPLE)
+  list(APPEND _formats AU)
+  list(APPEND _plugin_targets Krose-au)
+endif()
 iplug_add_plugin(Krose
   SOURCES
     KrosePlugin.cpp KrosePlugin.h
@@ -114,7 +120,7 @@ iplug_add_plugin(Krose
   RESOURCES ${KROSE_NATIVE_IMAGES} "${SEGRAND_GENERATED}/SEGrand.samples" "${_bank_dir}/Factory.samples"
     ${KROSE_LICENSE_RESOURCES}
     "${IPLUG2_DIR}/Examples/IPlugEffect/resources/fonts/Roboto-Regular.ttf"
-  FORMATS VST3 APP
+  FORMATS ${_formats}
   LINK krose::core krose-expansion-loader)
 # Share the actual build timestamp between the standalone and plugin.
 add_custom_target(krose-build-info
@@ -123,11 +129,11 @@ add_custom_target(krose-build-info
   BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/BuildInfo.h"
   VERBATIM)
 include("${CMAKE_SOURCE_DIR}/cmake/ControllerResources.cmake")
-krose_controller_resources()
+krose_controller_resources(${_plugin_targets})
 # Apply to SDK translation units as well as the plugin: all channels expose CC input.
 target_compile_definitions(Krose-vst3 PRIVATE VST3_NUM_CC_CHANS=16)
 target_include_directories(Krose-vst3 BEFORE PRIVATE "${CMAKE_BINARY_DIR}/generated/iplug-vst3")
-foreach(target Krose-vst3 Krose-app)
+foreach(target IN LISTS _plugin_targets)
   add_dependencies(${target} krose-build-info segrand-assets krose-factory-assets
     krose-product-banks krose-default-oasys)
   target_link_libraries(${target} PRIVATE Threads::Threads)
@@ -140,9 +146,15 @@ foreach(target Krose-vst3 Krose-app)
     "$<$<OR:$<COMPILE_LANG_AND_ID:CXX,Clang,AppleClang>,$<COMPILE_LANG_AND_ID:OBJCXX,Clang,AppleClang>>:-Werror=format;-Werror=vla;-Werror=return-type>")
 endforeach()
 if(APPLE)
-  foreach(_format vst3 app)
+  math(EXPR _au_version "(${PROJECT_VERSION_MAJOR} << 16) | (${PROJECT_VERSION_MINOR} << 8) | ${PROJECT_VERSION_PATCH}")
+  configure_file(resources/Krose-AU-Info.plist "${CMAKE_CURRENT_BINARY_DIR}/Krose-AU-Info.plist" @ONLY)
+  set_target_properties(Krose-au PROPERTIES
+    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/Krose-AU-Info.plist")
+  foreach(_format vst3 app au)
     if(_format STREQUAL "vst3")
       set(_plist "Krose-VST3-Info.plist")
+    elseif(_format STREQUAL "au")
+      set(_plist "Krose-AU-Info.plist")
     else()
       set(_plist "Krose-macOS-Info.plist")
     endif()
@@ -153,13 +165,19 @@ if(APPLE)
     endif()
     set_target_properties(Krose-${_format} PROPERTIES XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${CMAKE_MATCH_1}")
   endforeach()
+  if(BUILD_TESTING)
+    add_executable(test-au-host "${CMAKE_SOURCE_DIR}/tests/plugin/test_au_host.cpp")
+    target_link_libraries(test-au-host PRIVATE "-framework AudioToolbox" "-framework CoreFoundation")
+    add_dependencies(test-au-host Krose-au)
+    add_test(NAME au-host COMMAND test-au-host "$<TARGET_BUNDLE_DIR:Krose-au>")
+  endif()
   target_sources(Krose-app PRIVATE StandaloneStartup.mm)
   include("${CMAKE_SOURCE_DIR}/cmake/MacOSAppIcon.cmake")
   krose_add_macos_icon(Krose-app)
   # Re-sign the bundle when an icon-only edit updates its sealed resources.
   set_property(TARGET Krose-app APPEND PROPERTY LINK_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/resources/Krose.icns")
-  foreach(target Krose-vst3 Krose-app)
+  foreach(target IN LISTS _plugin_targets)
     target_sources(${target} PRIVATE storage/OpenDirectory.mm)
     add_custom_command(TARGET ${target} POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_BUNDLE_DIR:${target}>/Contents/Resources/editor.html"

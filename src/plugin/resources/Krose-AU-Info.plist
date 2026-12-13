@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>AudioComponents</key>
+	<array>
+		<dict>
+			<key>description</key>
+			<string>Krose</string>
+			<key>factoryFunction</key>
+			<string>Krose_Factory</string>
+			<key>manufacturer</key>
+			<string>LocI</string>
+			<key>name</key>
+			<string>maincore: Krose</string>
+			<key>subtype</key>
+			<string>SeG1</string>
+			<key>type</key>
+			<string>aumu</string>
+			<key>version</key>
+			<integer>@_au_version@</integer>
+		</dict>
+	</array>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>English</string>
+	<key>CFBundleExecutable</key>
+	<string>Krose</string>
+	<key>CFBundleIdentifier</key>
+	<string>dev.LocalInstruments.audiounit.SEGrand</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Krose</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@PROJECT_VERSION@</string>
+	<key>CFBundleVersion</key>
+	<string>@PROJECT_VERSION@</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSPrincipalClass</key>
+	<string>Krose_View</string>
+</dict>
+</plist>
